@@ -9,7 +9,8 @@ Requires Python 3.11+. From the repository root:
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
-pip install --require-hashes -r requirements-dev.lock   # exact pins + hashes (or: pip install -r requirements-dev.txt)
+pip install --require-hashes -r requirements-dev.lock   # exact pins + hashes
+python scripts/check_dev_lock.py
 pip install -e .                      # optional: only for the `inventory-policy-lab` command
 ```
 
@@ -44,7 +45,7 @@ The worked example (`examples/worked_example.csv`) is different: its expected nu
 
 ## Guidelines
 
-- Runtime code stays standard-library only. Dev tools go in `requirements-dev.txt`; after changing them, regenerate the hashed lock with [uv](https://docs.astral.sh/uv/): `uv pip compile requirements-dev.txt --generate-hashes --universal --python-version 3.11 -o requirements-dev.lock`.
+- Runtime code stays standard-library only. Dev tools go in `requirements-dev.txt`; after changing them, regenerate the hashed lock with [uv](https://docs.astral.sh/uv/) 0.12.22: `uv pip compile requirements-dev.txt --generate-hashes --universal --python-version 3.11 -o requirements-dev.lock`.
 - Every behavior change comes with tests. Formulas get a test with numbers worked out by hand, not only numbers copied from a run.
 - Cite the source of any new method or formula in the README "Methods" section.
 - Record decisions that shape the design in `docs/decisions/` (one ADR per decision).
@@ -53,7 +54,12 @@ The worked example (`examples/worked_example.csv`) is different: its expected nu
 
 ## Dependency updates (Dependabot)
 
-Dependabot opens weekly PRs for the pinned dev tools. It edits `requirements-dev.txt` but may not regenerate the hashed lock, so do not merge one as is: regenerate `requirements-dev.lock` on the PR branch with the `uv pip compile` command above, and merge only when CI passes on Python 3.11, 3.12 and 3.13.
+Dependabot opens weekly PRs for the pinned dev tools. It may edit `requirements-dev.txt` without regenerating the hashed lock. Do not merge a direct-pin-only update.
+
+1. Use the [read-only lock preview workflow](.github/workflows/lock-preview.yml) for the proposed requirements. Download its `hashed-dev-lock-preview` artifact within seven days, or regenerate it using the pinned `uv==0.12.22` resolver and the universal command above.
+2. Review the full dependency diff, including transitive pins, platform markers and SHA-256 hashes. Commit the matching lock and run `python scripts/check_dev_lock.py`. Do not disable hash enforcement or copy hashes from a different version.
+3. Require the full CI matrix (Python 3.11–3.14 across the configured jobs), coverage, packaging and installed CLI checks to pass. A successful lock preview is not a substitute for CI.
+4. If a replacement PR is required, link the superseded PR and close it only once the replacement is merged. Verify default-branch CI afterward.
 
 ## Releases
 
